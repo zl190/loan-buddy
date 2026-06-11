@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0b0d12" />
-<title>Loan Buddy</title>
+<title>Interest Buddy</title>
 <link rel="manifest" href="./manifest.json" />
 <link rel="icon" href="./icon-192.png" />
 <style>
@@ -82,12 +82,12 @@
 </style>
 </head>
 <body>
-  <h1>Loan Buddy</h1>
-  <p class="tagline">Repayment, total interest, payoff time — and what "fortnightly" really does.</p>
+  <h1>Interest Buddy</h1>
+  <p class="tagline">Interest paid or earned, payoff time — and what "fortnightly" really does, from either side.</p>
 
-  <div class="types" id="types">
-    <button data-type="mortgage">🏦 Mortgage</button>
-    <button data-type="car">🚗 Car</button>
+  <div class="types" id="sides">
+    <button data-side="borrow">🙋 I borrow</button>
+    <button data-side="lend">🏦 I lend</button>
   </div>
 
   <div class="row">
@@ -112,7 +112,7 @@
   </div>
 
   <div class="result">
-    <div class="rlbl">Monthly repayment</div>
+    <div class="rlbl" id="repayLbl">Monthly repayment</div>
     <div class="big" id="repay">—</div>
     <div class="sub" id="repaySub"></div>
   </div>
@@ -129,19 +129,16 @@
     Interest compounds per payment period; a year = 12 months = 26 fortnights = 52 weeks.</p>
 
 <script>
-const KEY = "loanbuddy.state";
-const PRESETS = {
-  mortgage: { amount: 500000, rate: 6,   term: 30 },
-  car:      { amount: 35000,  rate: 7.5, term: 5  }
-};
+const KEY = "interestbuddy.state";
+const DEFAULTS = { amount: 500000, rate: 6, term: 30 };
 
 let st = load();
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && typeof s.amount !== "undefined") return s;
+    if (s && typeof s.amount !== "undefined") return { side: "borrow", cur: "$", extra: 0, ...s };
   } catch (e) {}
-  return { type: "mortgage", cur: "$", extra: 0, ...PRESETS.mortgage };
+  return { side: "borrow", cur: "$", extra: 0, ...DEFAULTS };
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(st)); }
 
@@ -197,21 +194,26 @@ function compute() {
   const s3 = amortize(P, rf, M / 2);
   const sX = extra > 0 ? amortize(P, rm, M + extra) : null;   // monthly + extra principal
 
+  const lend = st.side === "lend";
   repayEl.textContent = cur + fmt0(M);
-  subEl.innerHTML = `over <b>${T} yr</b> · total interest <b>${cur}${fmt0(s1.interest)}</b> · ` +
-                    `you repay <b>${cur}${fmt0(P + s1.interest)}</b>`;
+  document.getElementById("repayLbl").textContent = lend ? "Monthly received" : "Monthly repayment";
+  subEl.innerHTML = lend
+    ? `over <b>${T} yr</b> · interest earned <b>${cur}${fmt0(s1.interest)}</b> · they repay you <b>${cur}${fmt0(P + s1.interest)}</b>`
+    : `over <b>${T} yr</b> · total interest <b>${cur}${fmt0(s1.interest)}</b> · you repay <b>${cur}${fmt0(P + s1.interest)}</b>`;
 
   const rows = [
     { plan: "Monthly", sub: "12 / yr", pay: M, s: s1, ppy: 12, base: true, hl: false }
   ];
   rows.push({ plan: "Fortnightly", sub: "½ monthly, 26 / yr", pay: M / 2, s: s3, ppy: 26, base: false, hl: true });
-  if (sX) rows.push({ plan: "Monthly + extra", sub: `+${cur}${fmt0(extra)} / mo`, pay: M + extra, s: sX, ppy: 12, base: false, hl: false });
+  if (sX) rows.push({ plan: lend ? "They overpay" : "Monthly + extra", sub: `+${cur}${fmt0(extra)} / mo`, pay: M + extra, s: sX, ppy: 12, base: false, hl: false });
 
+  // borrower's interest saved == lender's interest income forgone (same magnitude, opposite sign of "good")
+  const svColor = lend ? "var(--neg)" : "var(--accent-2)";
   body.innerHTML = rows.map((x) => {
-    const saved = s1.interest - x.s.interest;
+    const delta = s1.interest - x.s.interest;
     const intCell = x.base
       ? `<td>${cur}${fmt0(x.s.interest)}</td>`
-      : `<td>${cur}${fmt0(x.s.interest)}<small class="sv">${saved > 1 ? "−" + cur + fmt0(saved) : ""}</small></td>`;
+      : `<td>${cur}${fmt0(x.s.interest)}<small class="sv" style="color:${svColor}">${delta > 1 ? "−" + cur + fmt0(delta) : ""}</small></td>`;
     return `<tr class="${x.hl ? "hl" : ""}">` +
       `<td><span class="plan">${x.plan}<small>${x.sub}</small></span></td>` +
       `<td>${cur}${fmt0(x.pay)}</td>` +
@@ -219,34 +221,43 @@ function compute() {
       intCell + `</tr>`;
   }).join("");
 
-  // Decomposition: total saving (3 vs 1) split into overpay (一阶, 3 vs 2) + time-value (二阶, 2 vs 1)
+  // Decomposition: total delta (3 vs 1) split into overpay/principal-early (一阶, 3 vs 2) + timing (二阶, 2 vs 1)
   const savTotal = s1.interest - s3.interest;
-  const savTime  = s1.interest - s2.interest;     // cadence-only
-  const savOver  = s2.interest - s3.interest;     // the extra 13th payment
+  const savOver  = s2.interest - s3.interest;
   const yrsSaved = s1.periods / 12 - s3.periods / 26;
   if (savTotal > 1 && isFinite(savTotal)) {
     const pOver = Math.max(0, Math.min(100, savOver / savTotal * 100));
     const pTime = 100 - pOver;
-    decomp.innerHTML =
-      `<div class="lead">Fortnightly “saves you <b>${yrsSaved.toFixed(1)} yr</b>” — but ` +
-      `<b>${pOver.toFixed(1)}% of that is just paying an extra month a year</b>. ` +
-      `Only <b>${pTime.toFixed(1)}%</b> is real time-value.</div>` +
-      `<div class="bar"><i class="one" style="width:${pOver}%"></i><i class="two" style="width:${pTime}%"></i></div>` +
-      `<span style="color:#f0c552">■</span> ${pOver.toFixed(1)}% extra 13th payment (${cur}${fmt0(M)}/yr more) &nbsp; ` +
-      `<span style="color:#56d364">■</span> ${pTime.toFixed(1)}% timing. Saves <b>${cur}${fmt0(savTotal)}</b> interest total.` +
-      `<div class="honest"><b>The catch is execution:</b> fortnightly is automatic — the bank debits you. ` +
-      `The DIY “just add a month yourself” needs you to remember every year. ` +
-      `Same maths, very different odds you actually do it.</div>` +
-      `<div class="tie">Frequency alone (same yearly total) barely moves anything — the punch is the extra ` +
-      `≈ <b>+${cur}${fmt0(M / 12)}/mo</b>. Type that into “Extra / month” above and watch it match.</div>`;
+    const bar = `<div class="bar"><i class="one" style="width:${pOver}%"></i><i class="two" style="width:${pTime}%"></i></div>`;
+    decomp.innerHTML = lend
+      ? `<div class="lead">If they switch to fortnightly they clear it <b>${yrsSaved.toFixed(1)} yr</b> sooner — ` +
+        `and you <b>forgo ${cur}${fmt0(savTotal)} of interest income</b>. Only <b>${pTime.toFixed(1)}%</b> of that is timing.</div>` +
+        bar +
+        `<span style="color:#f0c552">■</span> ${pOver.toFixed(1)}% principal handed back early (less of it keeps earning) &nbsp; ` +
+        `<span style="color:#56d364">■</span> ${pTime.toFixed(1)}% timing.` +
+        `<div class="honest"><b>Early repayment helps the borrower and costs you</b> — which is exactly why lenders write ` +
+        `<b>prepayment penalties</b>: to claw back the interest income you'd otherwise forgo.</div>` +
+        `<div class="tie">It's not the frequency — it's principal coming back early. Every ` +
+        `<b>+${cur}${fmt0(M / 12)}/mo</b> they overpay is income you lose.</div>`
+      : `<div class="lead">Fortnightly “saves you <b>${yrsSaved.toFixed(1)} yr</b>” — but ` +
+        `<b>${pOver.toFixed(1)}% of that is just paying an extra month a year</b>. ` +
+        `Only <b>${pTime.toFixed(1)}%</b> is real time-value.</div>` +
+        bar +
+        `<span style="color:#f0c552">■</span> ${pOver.toFixed(1)}% extra 13th payment (${cur}${fmt0(M)}/yr more) &nbsp; ` +
+        `<span style="color:#56d364">■</span> ${pTime.toFixed(1)}% timing. Saves <b>${cur}${fmt0(savTotal)}</b> interest total.` +
+        `<div class="honest"><b>The catch is execution:</b> fortnightly is automatic — the bank debits you. ` +
+        `The DIY “just add a month yourself” needs you to remember every year. ` +
+        `Same maths, very different odds you actually do it.</div>` +
+        `<div class="tie">Frequency alone (same yearly total) barely moves anything — the punch is the extra ` +
+        `≈ <b>+${cur}${fmt0(M / 12)}/mo</b>. Type that into “Extra / month” above and watch it match.</div>`;
   } else {
     decomp.innerHTML = "";
   }
 }
 
-function setType(t) {
-  st.type = t;
-  document.querySelectorAll("#types button").forEach((b) => b.classList.toggle("on", b.dataset.type === t));
+function setSide(s) {
+  st.side = s;
+  document.querySelectorAll("#sides button").forEach((b) => b.classList.toggle("on", b.dataset.side === s));
 }
 function fillInputs() {
   document.getElementById("amount").value = st.amount != null ? st.amount.toLocaleString() : "";
@@ -270,13 +281,13 @@ function fillInputs() {
     save(); compute();
   });
 });
-document.querySelectorAll("#types button").forEach((b) =>
-  b.addEventListener("click", () => { setType(b.dataset.type); Object.assign(st, PRESETS[b.dataset.type]); save(); fillInputs(); compute(); }));
+document.querySelectorAll("#sides button").forEach((b) =>
+  b.addEventListener("click", () => { setSide(b.dataset.side); save(); compute(); }));   // same debt, flip the perspective only
 document.getElementById("reset").addEventListener("click", () => {
-  Object.assign(st, PRESETS[st.type]); st.extra = 0; save(); fillInputs(); compute();
+  Object.assign(st, DEFAULTS); st.extra = 0; save(); fillInputs(); compute();
 });
 
-setType(st.type); fillInputs(); compute();
+setSide(st.side); fillInputs(); compute();
 if ("serviceWorker" in navigator) {
   addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }

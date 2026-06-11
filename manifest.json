@@ -1,7 +1,7 @@
 {
-  "name": "Loan Buddy — repayments, interest, fortnightly truth",
-  "short_name": "Loan Buddy",
-  "description": "Mortgage & car loans: repayment, total interest, payoff time — and what fortnightly payments really do.",
+  "name": "Interest Buddy — loan interest from both sides",
+  "short_name": "Interest Buddy",
+  "description": "A loan from either side: interest paid or earned, payoff time — and what fortnightly/extra payments really do.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

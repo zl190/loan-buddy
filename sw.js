@@ -1,5 +1,5 @@
-// Loan Buddy service worker — stale-while-revalidate.
-const CACHE = "loanbuddy-v1";
+// Interest Buddy service worker — stale-while-revalidate.
+const CACHE = "interestbuddy-v1";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
