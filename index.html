@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0d12" />
+<title>Loan Buddy</title>
+<link rel="manifest" href="./manifest.json" />
+<link rel="icon" href="./icon-192.png" />
+<style>
+  :root {
+    --bg:#0b0d12; --panel:#11151c; --panel-2:#161b24; --line:#222a36;
+    --text:#e6edf3; --muted:#8b98a9; --accent:#e3b341; --accent-2:#56d364; --neg:#f0594f;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { padding: max(16px, env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+    max-width:460px; margin:0 auto; }
+  h1 { font-size:21px; margin:0 0 4px; letter-spacing:-0.01em; }
+  .tagline { color:var(--muted); font-size:13px; margin:0 0 16px; }
+
+  .types { display:flex; gap:6px; margin:0 0 16px; }
+  .types button { flex:1; padding:8px; border-radius:10px; border:1px solid var(--line);
+    background:var(--panel-2); color:var(--muted); font-size:13px; cursor:pointer; }
+  .types button.on { background:var(--accent); color:#0b0d12; border-color:var(--accent); font-weight:600; }
+
+  .row { display:grid; grid-template-columns:120px 1fr; align-items:center; gap:10px;
+    padding:8px 0; border-bottom:1px solid var(--line); }
+  .row .lab { color:var(--muted); font-size:14px; }
+  .row .lab small { display:block; font-size:11px; opacity:.7; }
+  .field { position:relative; }
+  .field .unit { position:absolute; top:50%; transform:translateY(-50%); color:var(--muted);
+    font-size:15px; pointer-events:none; }
+  .field .unit.l { left:12px; } .field .unit.r { right:12px; }
+  .field input { width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--line);
+    background:var(--panel); color:var(--text); font-size:18px;
+    font-variant-numeric:tabular-nums; text-align:right; }
+  .field.pl input { padding-left:26px; } .field.pr input { padding-right:30px; }
+  .field input:focus { outline:none; border-color:var(--accent); }
+
+  .result { margin:18px 0 4px; padding:16px; border-radius:14px;
+    background:var(--panel); border:1px solid var(--line); text-align:center; }
+  .result .rlbl { color:var(--muted); font-size:12px; }
+  .result .big { font-size:32px; font-weight:700; font-variant-numeric:tabular-nums;
+    letter-spacing:-0.02em; margin:2px 0; }
+  .result .sub { color:var(--muted); font-size:12.5px; }
+  .result .sub b { color:var(--text); font-weight:600; }
+
+  .section-h { font-size:12px; text-transform:uppercase; letter-spacing:.06em;
+    color:var(--muted); margin:22px 2px 10px; }
+
+  table.cmp { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  table.cmp th, table.cmp td { padding:9px 6px; text-align:right; font-size:13px; }
+  table.cmp th { color:var(--muted); font-weight:500; font-size:11px;
+    text-transform:uppercase; letter-spacing:.04em; border-bottom:1px solid var(--line); }
+  table.cmp td:first-child, table.cmp th:first-child { text-align:left; }
+  table.cmp tr.hl td { background:#161203; }
+  table.cmp td .plan { font-weight:600; color:var(--text); }
+  table.cmp td .plan small { display:block; font-size:10.5px; color:var(--muted); font-weight:400; }
+  table.cmp td.save { color:var(--accent-2); font-weight:600; }
+
+  .decomp { margin:14px 0 0; padding:13px 14px; border-radius:12px;
+    border:1px solid #5a4a1e; background:#1c1707; font-size:12.7px; line-height:1.6; color:#e8d6a8; }
+  .decomp b { color:#f0c552; font-weight:700; }
+  .decomp .bar { display:flex; height:9px; border-radius:5px; overflow:hidden; margin:9px 0 7px; }
+  .decomp .bar i { display:block; height:100%; }
+  .decomp .bar .one { background:var(--accent); }
+  .decomp .bar .two { background:var(--accent-2); }
+  .decomp .honest { margin-top:9px; padding-top:9px; border-top:1px solid #5a4a1e; color:#cbb27a; }
+
+  .foot { margin-top:20px; display:flex; gap:10px; }
+  .foot button { flex:1; padding:10px; border-radius:10px; border:1px solid var(--line);
+    background:var(--panel-2); color:var(--muted); font-size:13px; cursor:pointer; }
+  .foot button:active { transform:scale(.98); }
+  .note { color:var(--muted); font-size:11px; opacity:.7; margin:14px 2px 0; line-height:1.5; }
+</style>
+</head>
+<body>
+  <h1>Loan Buddy</h1>
+  <p class="tagline">Repayment, total interest, payoff time — and what "fortnightly" really does.</p>
+
+  <div class="types" id="types">
+    <button data-type="mortgage">🏦 Mortgage</button>
+    <button data-type="car">🚗 Car</button>
+  </div>
+
+  <div class="row">
+    <div class="lab">Loan amount</div>
+    <div class="field pl"><span class="unit l" id="cur1">$</span>
+      <input id="amount" inputmode="decimal" enterkeyhint="done" placeholder="0" /></div>
+  </div>
+  <div class="row">
+    <div class="lab">Interest rate<small>per year</small></div>
+    <div class="field pr"><span class="unit r">%</span>
+      <input id="rate" inputmode="decimal" enterkeyhint="done" placeholder="0" /></div>
+  </div>
+  <div class="row">
+    <div class="lab">Term<small>years</small></div>
+    <div class="field pr"><span class="unit r">yr</span>
+      <input id="term" inputmode="decimal" enterkeyhint="done" placeholder="0" /></div>
+  </div>
+
+  <div class="result">
+    <div class="rlbl">Monthly repayment</div>
+    <div class="big" id="repay">—</div>
+    <div class="sub" id="repaySub"></div>
+  </div>
+
+  <div class="section-h">Fortnightly vs monthly</div>
+  <table class="cmp" id="cmp">
+    <thead><tr><th>Plan</th><th>Per pay</th><th>Payoff</th><th>Interest</th></tr></thead>
+    <tbody id="cmpBody"></tbody>
+  </table>
+  <div class="decomp" id="decomp"></div>
+
+  <div class="foot"><button id="reset">Reset</button></div>
+  <p class="note">Offline-ready. All numbers stay on your device. Descriptive only — not financial advice.
+    Interest compounds per payment period; a year = 12 months = 26 fortnights = 52 weeks.</p>
+
+<script>
+const KEY = "loanbuddy.state";
+const PRESETS = {
+  mortgage: { amount: 500000, rate: 6,   term: 30 },
+  car:      { amount: 35000,  rate: 7.5, term: 5  }
+};
+
+let st = load();
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && typeof s.amount !== "undefined") return s;
+  } catch (e) {}
+  return { type: "mortgage", cur: "$", ...PRESETS.mortgage };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(st)); }
+
+const fmt0 = (n) => (!isFinite(n) ? "—" : Math.round(n).toLocaleString());
+const fmtM = (n) => (!isFinite(n) ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 0 }));
+const parse = (s) => { const v = parseFloat(String(s).replace(/[^0-9.]/g, "")); return isFinite(v) ? v : null; };
+const yrs = (p, ppy) => { const y = p / ppy; return y >= 100 ? "never" : y.toFixed(1) + " yr"; };
+
+// Standard level payment for a fully-amortising loan.
+function levelPayment(P, periodicRate, nPeriods) {
+  if (P <= 0 || nPeriods <= 0) return NaN;
+  if (periodicRate === 0) return P / nPeriods;
+  return P * periodicRate / (1 - Math.pow(1 + periodicRate, -nPeriods));
+}
+// Run the loan to zero; return {periods, interest}.
+function amortize(P, periodicRate, payment) {
+  if (!(payment > 0) || !(P > 0)) return { periods: 0, interest: 0 };
+  if (payment <= P * periodicRate) return { periods: Infinity, interest: Infinity }; // never pays off
+  let bal = P, n = 0, interest = 0;
+  while (bal > 1e-6 && n < 200000) {
+    const i = bal * periodicRate;
+    bal = bal + i - payment;
+    interest += i;
+    n++;
+  }
+  if (bal < 0) interest += bal; // refund the final overshoot
+  return { periods: n, interest };
+}
+
+function compute() {
+  const P = parse(document.getElementById("amount").value);
+  const apr = parse(document.getElementById("rate").value);
+  const T = parse(document.getElementById("term").value);
+  const cur = st.cur;
+  const repayEl = document.getElementById("repay");
+  const subEl = document.getElementById("repaySub");
+  const body = document.getElementById("cmpBody");
+  const decomp = document.getElementById("decomp");
+
+  if (!(P > 0) || apr === null || !(T > 0)) {
+    repayEl.textContent = "—"; subEl.textContent = ""; body.innerHTML = ""; decomp.innerHTML = "";
+    return;
+  }
+  const r = apr / 100;
+  const rm = r / 12, rf = r / 26;
+  const N = T * 12;
+  const M = levelPayment(P, rm, N);
+
+  // 1 monthly · 2 true-fortnightly (same annual total) · 3 half-monthly fortnightly (13 months/yr)
+  const s1 = amortize(P, rm, M);
+  const s2 = amortize(P, rf, 12 * M / 26);
+  const s3 = amortize(P, rf, M / 2);
+
+  repayEl.textContent = cur + fmt0(M);
+  subEl.innerHTML = `over <b>${T} yr</b> · total interest <b>${cur}${fmt0(s1.interest)}</b> · ` +
+                    `you repay <b>${cur}${fmt0(P + s1.interest)}</b>`;
+
+  const rows = [
+    { plan: "Monthly", sub: "12 / yr", pay: M, s: s1, ppy: 12, hl: false },
+    { plan: "Fortnightly", sub: "½ monthly, 26 / yr", pay: M / 2, s: s3, ppy: 26, hl: true }
+  ];
+  body.innerHTML = rows.map((x) => {
+    const saved = s1.interest - x.s.interest;
+    const savedCell = x.hl && saved > 1
+      ? `<td class="save">−${cur}${fmt0(saved)}</td>` : `<td>${cur}${fmt0(x.s.interest)}</td>`;
+    const interestCell = x.hl ? `<td>${cur}${fmt0(x.s.interest)}</td>` : `<td>${cur}${fmt0(x.s.interest)}</td>`;
+    return `<tr class="${x.hl ? "hl" : ""}">` +
+      `<td><span class="plan">${x.plan}<small>${x.sub}</small></span></td>` +
+      `<td>${cur}${fmt0(x.pay)}</td>` +
+      `<td>${yrs(x.s.periods, x.ppy)}</td>` +
+      interestCell + `</tr>`;
+  }).join("");
+
+  // Decomposition: total saving (3 vs 1) split into overpay (一阶, 3 vs 2) + time-value (二阶, 2 vs 1)
+  const savTotal = s1.interest - s3.interest;
+  const savTime  = s1.interest - s2.interest;     // cadence-only
+  const savOver  = s2.interest - s3.interest;     // the extra 13th payment
+  const yrsSaved = s1.periods / 12 - s3.periods / 26;
+  if (savTotal > 1 && isFinite(savTotal)) {
+    const pOver = Math.max(0, Math.min(100, savOver / savTotal * 100));
+    const pTime = 100 - pOver;
+    decomp.innerHTML =
+      `Paying <b>½ your monthly amount every fortnight</b> = <b>26 × ½ = 13 monthly payments a year</b>, not 12. ` +
+      `It clears the loan <b>${yrsSaved.toFixed(1)} yr</b> sooner and saves <b>${cur}${fmt0(savTotal)}</b> interest.` +
+      `<div class="bar"><i class="one" style="width:${pOver}%"></i><i class="two" style="width:${pTime}%"></i></div>` +
+      `<span style="color:#f0c552">■</span> ${pOver.toFixed(1)}% is the <b>extra 13th payment</b> (${cur}${fmt0(M)}/yr more — you're paying the loan down faster) &nbsp; ` +
+      `<span style="color:#56d364">■</span> ${pTime.toFixed(1)}% is timing (paying a bit earlier).` +
+      `<div class="honest">So fortnightly isn't financial magic — it's a <b>forced extra repayment</b>. ` +
+      `Same result: keep paying monthly and add one extra month's payment each year.</div>`;
+  } else {
+    decomp.innerHTML = "";
+  }
+}
+
+function setType(t) {
+  st.type = t;
+  document.querySelectorAll("#types button").forEach((b) => b.classList.toggle("on", b.dataset.type === t));
+}
+function fillInputs() {
+  document.getElementById("amount").value = st.amount != null ? st.amount.toLocaleString() : "";
+  document.getElementById("rate").value = st.rate != null ? st.rate : "";
+  document.getElementById("term").value = st.term != null ? st.term : "";
+  document.getElementById("cur1").textContent = st.cur;
+}
+
+["amount", "rate", "term"].forEach((id) => {
+  document.getElementById(id).addEventListener("input", (e) => {
+    const v = parse(e.target.value);
+    st[id] = v;
+    if (id === "amount" && v != null) { // live thousands grouping
+      const pos = e.target.selectionStart, raw = e.target.value;
+      e.target.value = v.toLocaleString();
+      const diff = e.target.value.length - raw.length;
+      e.target.setSelectionRange(pos + diff, pos + diff);
+    }
+    save(); compute();
+  });
+});
+document.querySelectorAll("#types button").forEach((b) =>
+  b.addEventListener("click", () => { setType(b.dataset.type); Object.assign(st, PRESETS[b.dataset.type]); save(); fillInputs(); compute(); }));
+document.getElementById("reset").addEventListener("click", () => {
+  Object.assign(st, PRESETS[st.type]); save(); fillInputs(); compute();
+});
+
+setType(st.type); fillInputs(); compute();
+if ("serviceWorker" in navigator) {
+  addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
